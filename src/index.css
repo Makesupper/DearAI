@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-serif-editorial: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --font-sans-body: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans-body);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #f6f3ec;
+    color: #1c1917;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif-editorial);
+}
+
+.font-code {
+  font-family: var(--font-mono-code);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Archival paper subtle surface texture without image network overhead */
+.paper-sheet {
+  background-color: #fffefb;
+  background-image:
+    radial-gradient(rgba(120, 108, 92, 0.045) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(247, 243, 234, 0.35) 100%);
+  background-size: 20px 20px, 100% 100%;
+}
+
+/* Forensic UV inspection surface */
+.uv-chamber {
+  background-color: #100c20;
+  background-image:
+    linear-gradient(rgba(139, 92, 246, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 246, 0.07) 1px, transparent 1px),
+    radial-gradient(circle at 75% 35%, rgba(124, 58, 237, 0.22), transparent 62%);
+  background-size: 24px 24px, 24px 24px, 100% 100%;
+}
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.15) rotate(-14deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.93) rotate(-6deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.02) rotate(-7deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-7deg);
+  }
+}
+
+@keyframes stamp-vanish {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-7deg);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 62%) scale(0.42) rotate(-2deg);
+    filter: blur(2.5px);
+  }
+}
+
+@keyframes desk-thud {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(3px);
+  }
+  60% {
+    transform: translateY(-1px);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-stamp-vanish {
+  animation: stamp-vanish 780ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-desk-thud {
+  animation: desk-thud 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp-slam,
+  .animate-stamp-vanish,
+  .animate-desk-thud {
+    animation: none;
+  }
+}
