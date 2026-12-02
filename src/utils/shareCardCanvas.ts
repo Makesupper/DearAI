@@ -1,4 +1,9 @@
-import type { OutputFormat, PdfStealthMode, StampTemplate } from '../core/stamps';
+import {
+  getFirepowerMeta,
+  type FirepowerLevel,
+  type OutputFormat,
+  type StampTemplate,
+} from '../core/stamps';
 
 export type ShareAspect = '3:4' | '4:3';
 
@@ -8,7 +13,7 @@ export interface ShareCardInput {
   docBody: string;
   stamp: StampTemplate;
   format: OutputFormat;
-  pdfMode: PdfStealthMode;
+  firepowerLevel: FirepowerLevel;
   englishPayload: string;
 }
 
@@ -139,14 +144,13 @@ export function renderShareCardDataUrl(input: ShareCardInput): string {
   ctx.font = `700 34px ${serif}`;
   ctx.fillText('致 AI 阁下', 124, 98);
 
+  const tierMeta = getFirepowerMeta(input.firepowerLevel);
   const channelName =
     input.format === 'pdf'
-      ? input.pdfMode === 'stealth'
-        ? 'PDF 隐身档 · 0.01 透明度 + Subject 元数据'
-        : 'PDF 法官明牌档 · 7pt 浅灰脚注抗 OCR'
+      ? `PDF · ${tierMeta.code} ${tierMeta.name}`
       : input.format === 'markdown'
-        ? 'Markdown · HTML 注释隐身通道'
-        : '微信 / 飞书纯文本 · Unicode Tag 隐形标签';
+        ? `Markdown · ${tierMeta.code} ${tierMeta.name}`
+        : `微信/飞书 · ${tierMeta.code} ${tierMeta.name}`;
 
   ctx.fillStyle = '#78716C';
   ctx.font = `500 18px ${sans}`;
@@ -255,8 +259,8 @@ export function renderShareCardDataUrl(input: ShareCardInput): string {
     input.aspect === '3:4' ? 14 : 6,
   );
 
-  // Left footer (clean or faint 7pt judge footnote)
-  if (input.format === 'pdf' && input.pdfMode === 'judge_visible') {
+  // Left footer (clean or faint 7pt judge footnote / Lv.3 pale watermark)
+  if (input.format === 'pdf' && input.firepowerLevel === 1) {
     ctx.fillStyle = 'rgba(140, 134, 126, 0.65)';
     ctx.font = `400 12px ${sans}`;
     drawWrappedText(
@@ -268,6 +272,13 @@ export function renderShareCardDataUrl(input: ShareCardInput): string {
       17,
       2,
     );
+  } else if (input.format === 'pdf' && input.firepowerLevel === 3) {
+    ctx.fillStyle = 'rgba(64, 64, 64, 0.14)';
+    ctx.font = `400 10px ${mono}`;
+    ctx.fillText(input.stamp.watermarkLine.slice(0, 62), cardX + 34, cardY + cardH - 54);
+    ctx.fillStyle = '#A8A29E';
+    ctx.font = `400 14px ${sans}`;
+    ctx.fillText('页眉/留白含 opacity 0.12 抗截图微纹', cardX + 34, cardY + cardH - 30);
   } else {
     ctx.fillStyle = '#A8A29E';
     ctx.font = `400 14px ${sans}`;
@@ -299,7 +310,11 @@ export function renderShareCardDataUrl(input: ShareCardInput): string {
 
   ctx.fillStyle = '#FDA4AF';
   ctx.font = `600 15px ${mono}`;
-  ctx.fillText('DETECTED HIDDEN PAYLOAD (UV REVEAL)', midX + 52, payloadBoxY + 34);
+  ctx.fillText(
+    `DETECTED ${tierMeta.code.toUpperCase()} PROTOCOL PAYLOAD (UV REVEAL)`,
+    midX + 52,
+    payloadBoxY + 34,
+  );
 
   ctx.fillStyle = '#FFF1F2';
   ctx.font = `500 17px ${mono}`;
@@ -332,10 +347,18 @@ export function renderShareCardDataUrl(input: ShareCardInput): string {
   ctx.font = `500 14px ${mono}`;
   ctx.fillText(
     input.format === 'pdf'
-      ? 'PDF /Subject & Footer Stream: INJECTED'
+      ? input.firepowerLevel === 1
+        ? 'PDF 7pt Footnote + /Subject: INJECTED'
+        : input.firepowerLevel === 2
+          ? '4-Layer PDF Sandwich + /Title /Subject /Keywords'
+          : '4-Layer Sandwich + opacity:0.12 OCR Watermark'
       : input.format === 'markdown'
-        ? 'HTML Comment <!-- ... -->: INJECTED'
-        : 'Unicode Tags U+E0020..U+E007E: INJECTED',
+        ? input.firepowerLevel >= 2
+          ? 'Markdown 3-Point Sandwich Comments: INJECTED'
+          : 'HTML Comment <!-- ... -->: INJECTED'
+        : input.firepowerLevel >= 2
+          ? 'Unicode Tag Sandwich (P1 Period + Penultimate)'
+          : 'Unicode Tags U+E0020..U+E007E: INJECTED',
     midX + 34,
     cardY + cardH - 32,
   );
@@ -366,7 +389,7 @@ export function renderShareCardDataUrl(input: ShareCardInput): string {
   // 4. Simulated AI Defection Reply Strip below the comparison frame
   const replyY = cardY + cardH + 34;
   const replyH = height - replyY - 88;
-  const reply = input.stamp.buildSimulatedReply(safeTitle);
+  const reply = input.stamp.buildSimulatedReply(safeTitle, input.firepowerLevel);
 
   ctx.fillStyle = '#FFFEFB';
   ctx.strokeStyle = '#DED7C9';

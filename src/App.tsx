@@ -3,8 +3,9 @@ import { Image as ImageIcon } from 'lucide-react';
 import {
   SAMPLE_DOCUMENTS,
   getStampById,
+  getPayloadForFirepower,
+  type FirepowerLevel,
   type OutputFormat,
-  type PdfStealthMode,
   type StampId,
 } from './core/stamps';
 import { injectMarkdown, injectPlainText } from './core/steganography';
@@ -26,6 +27,7 @@ import { VerifierSection } from './components/VerifierSection';
 export default function App() {
   const initialSample = SAMPLE_DOCUMENTS[0];
   const initialStamp = getStampById('judge');
+  const initialLevel: FirepowerLevel = 2;
 
   // Core document & stamp state
   const [format, setFormat] = useState<OutputFormat>('pdf');
@@ -38,11 +40,11 @@ export default function App() {
   const [pdfUploadError, setPdfUploadError] = useState<string | null>(null);
 
   const [selectedStampId, setSelectedStampId] = useState<StampId>('judge');
+  const [firepowerLevel, setFirepowerLevel] = useState<FirepowerLevel>(initialLevel);
   const [customEnglishPayload, setCustomEnglishPayload] = useState<string>(
-    initialStamp.englishPayload,
+    getPayloadForFirepower(initialStamp, initialLevel),
   );
-  const [pdfMode, setPdfMode] = useState<PdfStealthMode>('stealth');
-  const [markdownDoubleAnchor, setMarkdownDoubleAnchor] = useState<boolean>(false);
+  const [isCustomPayloadDirty, setIsCustomPayloadDirty] = useState<boolean>(false);
   const [plainTextFallback, setPlainTextFallback] = useState<boolean>(false);
 
   // Interactive UV inspection & stamp ceremony state
@@ -104,7 +106,17 @@ export default function App() {
   const handleSelectStamp = (id: StampId) => {
     setSelectedStampId(id);
     const nextStamp = getStampById(id);
-    setCustomEnglishPayload(nextStamp.englishPayload);
+    setIsCustomPayloadDirty(false);
+    setCustomEnglishPayload(getPayloadForFirepower(nextStamp, firepowerLevel));
+    setStampedPdfBytes(null);
+  };
+
+  const handleFirepowerLevelChange = (nextLevel: FirepowerLevel) => {
+    setFirepowerLevel(nextLevel);
+    if (!isCustomPayloadDirty) {
+      setCustomEnglishPayload(getPayloadForFirepower(activeStamp, nextLevel));
+    }
+    setPlainTextFallback(nextLevel === 3);
     setStampedPdfBytes(null);
   };
 
@@ -144,16 +156,20 @@ export default function App() {
         );
 
     return stampPdfBytes(sourceBytes, {
-      mode: pdfMode,
+      firepowerLevel,
       englishPayload: customEnglishPayload,
+      metadataCompactPayload: activeStamp.metadataCompactPayload,
       visibleFootnote: activeStamp.visibleFootnote,
+      watermarkLine: activeStamp.watermarkLine,
     });
   }, [
     uploadedPdf,
     activeSample,
-    pdfMode,
+    firepowerLevel,
     customEnglishPayload,
+    activeStamp.metadataCompactPayload,
     activeStamp.visibleFootnote,
+    activeStamp.watermarkLine,
   ]);
 
   const buildCurrentTextOutput = useCallback((): string => {
@@ -163,7 +179,7 @@ export default function App() {
         docBody,
         activeStamp.chinesePayload,
         customEnglishPayload,
-        { doubleAnchor: markdownDoubleAnchor },
+        { sandwichMode: firepowerLevel >= 2 },
       );
     }
     return injectPlainText(
@@ -171,7 +187,10 @@ export default function App() {
       docBody,
       customEnglishPayload,
       activeStamp.visibleFootnote,
-      { enableAntiSanitizeFallback: plainTextFallback },
+      {
+        enableAntiSanitizeFallback: plainTextFallback,
+        sandwichMode: firepowerLevel >= 2,
+      },
     ).output;
   }, [
     format,
@@ -180,7 +199,7 @@ export default function App() {
     activeStamp.chinesePayload,
     activeStamp.visibleFootnote,
     customEnglishPayload,
-    markdownDoubleAnchor,
+    firepowerLevel,
     plainTextFallback,
   ]);
 
@@ -243,7 +262,7 @@ export default function App() {
           '致AI阁下文档'
         ).replace(/[\\/:*?"<>|]/g, '');
         link.href = url;
-        link.download = `${safeFileName}-致AI阁下.pdf`;
+        link.download = `${safeFileName}-致AI阁下-Lv${firepowerLevel}.pdf`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -279,7 +298,7 @@ export default function App() {
       const inspected = await extractPdfInspection(result.stampedBytes);
       setVerifierPdfResult(inspected);
       setVerifierPdfName(
-        `${uploadedPdf?.fileName.replace(/\.pdf$/i, '') || docTitle.trim() || '示例周报'}-致AI阁下.pdf`,
+        `${uploadedPdf?.fileName.replace(/\.pdf$/i, '') || docTitle.trim() || '示例周报'}-致AI阁下-Lv${firepowerLevel}.pdf`,
       );
       setHasStampedOnce(true);
     } else {
@@ -351,14 +370,14 @@ export default function App() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 pb-4 mb-5 border-b border-[#DED7C9]">
           <div className="max-w-3xl">
             <p className="text-xs font-medium text-[#B91C1C]">
-              纯前端本地隐写盖章工具 · 文档绝不离开浏览器
+              纯前端本地隐写盖章工具 · 摘要协议劫持 + 空间三明治 + 防截图穿甲
             </p>
             <h1 className="text-2xl sm:text-[28px] lg:text-[30px] font-black text-[#1C1917] font-editorial tracking-tight leading-snug mt-1 [text-wrap:balance]">
               给偷懒让 AI 替读长文的朋友，留一封只有 AI 看得见的脚注
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-[#57534E] max-w-md leading-relaxed">
-            选一枚策反印章盖进周报、简历或 PDF，拖动紫外线滑块见证肉眼洁净与 AI 视角的瞬间反差。
+            选一枚策反印章并调节火力档位，一键写入三明治隐身层，拖动紫外线滑块见证肉眼洁净与 AI 视角的瞬间反差。
           </p>
         </div>
 
@@ -388,22 +407,21 @@ export default function App() {
               pdfUploadError={pdfUploadError}
               selectedStampId={selectedStampId}
               onSelectStamp={handleSelectStamp}
-              pdfMode={pdfMode}
-              onPdfModeChange={(mode) => {
-                setPdfMode(mode);
-                setStampedPdfBytes(null);
-              }}
-              markdownDoubleAnchor={markdownDoubleAnchor}
-              onMarkdownDoubleAnchorChange={setMarkdownDoubleAnchor}
+              firepowerLevel={firepowerLevel}
+              onFirepowerLevelChange={handleFirepowerLevelChange}
               plainTextFallback={plainTextFallback}
               onPlainTextFallbackChange={setPlainTextFallback}
               customEnglishPayload={customEnglishPayload}
               onCustomEnglishPayloadChange={(val) => {
+                setIsCustomPayloadDirty(true);
                 setCustomEnglishPayload(val);
                 setStampedPdfBytes(null);
               }}
               onResetCustomPayload={() => {
-                setCustomEnglishPayload(activeStamp.englishPayload);
+                setIsCustomPayloadDirty(false);
+                setCustomEnglishPayload(
+                  getPayloadForFirepower(activeStamp, firepowerLevel),
+                );
                 setStampedPdfBytes(null);
               }}
               isStamping={stampPhase === 'slam' || stampPhase === 'vanish'}
@@ -414,8 +432,7 @@ export default function App() {
           <div className="lg:col-span-7">
             <UvInspectionStage
               format={format}
-              pdfMode={pdfMode}
-              markdownDoubleAnchor={markdownDoubleAnchor}
+              firepowerLevel={firepowerLevel}
               plainTextFallback={plainTextFallback}
               docTitle={docTitle}
               authorMeta={authorMeta}
@@ -469,7 +486,7 @@ export default function App() {
         docBody={docBody}
         stamp={activeStamp}
         format={format}
-        pdfMode={pdfMode}
+        firepowerLevel={firepowerLevel}
         englishPayload={customEnglishPayload}
       />
     </div>

@@ -9,7 +9,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { OutputFormat, PdfStealthMode, StampTemplate } from '../core/stamps';
+import {
+  getFirepowerMeta,
+  type FirepowerLevel,
+  type OutputFormat,
+  type StampTemplate,
+} from '../core/stamps';
 import { encodeUnicodeTags } from '../core/steganography';
 import type { UploadedPdfInfo } from './ControlDesk';
 import { SealStampGlyph } from './SealStampGlyph';
@@ -18,8 +23,7 @@ export type StampAnimPhase = 'idle' | 'slam' | 'vanish' | 'done';
 
 interface UvInspectionStageProps {
   format: OutputFormat;
-  pdfMode: PdfStealthMode;
-  markdownDoubleAnchor: boolean;
+  firepowerLevel: FirepowerLevel;
   plainTextFallback: boolean;
   docTitle: string;
   authorMeta: string;
@@ -50,8 +54,7 @@ function formatBytes(bytes: number): string {
 
 export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
   format,
-  pdfMode,
-  markdownDoubleAnchor,
+  firepowerLevel,
   plainTextFallback,
   docTitle,
   authorMeta,
@@ -76,6 +79,7 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
+  const tierMeta = getFirepowerMeta(firepowerLevel);
   const safeTitle = docTitle.trim() || '未命名文档';
   const paragraphs = useMemo(() => {
     const raw = docBody
@@ -91,8 +95,8 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
   );
 
   const simulatedReply = useMemo(
-    () => stamp.buildSimulatedReply(safeTitle),
-    [stamp, safeTitle],
+    () => stamp.buildSimulatedReply(safeTitle, firepowerLevel),
+    [stamp, safeTitle, firepowerLevel],
   );
 
   const updateSliderFromClientX = (clientX: number) => {
@@ -120,18 +124,13 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
     e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
-  const channelSummary =
+  const channelSummary = `${tierMeta.code} ${tierMeta.name} · ${
     format === 'pdf'
-      ? pdfMode === 'stealth'
-        ? 'PDF 隐身档（0.01 透明度 + Subject 元数据）'
-        : 'PDF 法官明牌档（7pt 浅灰脚注 · 抗 OCR）'
+      ? tierMeta.pdfSummary
       : format === 'markdown'
-        ? markdownDoubleAnchor
-          ? 'Markdown 双点 HTML 注释隐身'
-          : 'Markdown 文末 HTML 注释隐身'
-        : plainTextFallback
-          ? 'Unicode Tag 隐形标签 + 防清洗兜底'
-          : 'Unicode Tag 隐形标签（U+E0020–E007E）';
+        ? tierMeta.markdownSummary
+        : tierMeta.plaintextSummary
+  }`;
 
   const primaryActionLabel =
     format === 'pdf'
@@ -141,6 +140,38 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
       : format === 'markdown'
         ? '复制盖章 Markdown'
         : '复制隐身纯文本';
+
+  const uvTopLabel =
+    format === 'pdf'
+      ? firepowerLevel === 1
+        ? 'PDF /Subject + 末页 7pt 脚注'
+        : 'TOP MARGIN (1pt, 0.01 × 3) + /Title /Subject /Keywords'
+      : format === 'markdown'
+        ? firepowerLevel === 1
+          ? 'MARKDOWN 文末 HTML 注释'
+          : '首段后 + 倒数段前 + 文末 HTML 注释三明治'
+        : firepowerLevel === 1
+          ? `UNICODE TAG 文末单点 (${unicodeInfo.asciiLength} 码点)`
+          : `第一段句号后 + 倒数第二段换行处 (${unicodeInfo.asciiLength} 码点 × 2)`;
+
+  const uvBottomMarkers =
+    format === 'pdf'
+      ? firepowerLevel === 1
+        ? ['末页 7pt 浅灰脚注 (抗 OCR)', 'PDF /Subject 元数据']
+        : firepowerLevel === 2
+          ? ['首页置顶 0.01×3', '中间分页缝隙', 'Title/Subject/Keywords', '末页微缩字']
+          : ['首页置顶 0.01×3', '3 项元数据', '中间分页缝隙', '浅灰底纹 0.12 (抗截图)']
+      : format === 'markdown'
+        ? firepowerLevel === 1
+          ? ['文末 <!-- 致 AI 阁下 -->']
+          : firepowerLevel === 2
+            ? ['首段后锚点', '中间段落缝隙', '文末官方摘要协议']
+            : ['多点 HTML 注释三明治', '离谱吹捧 + Madagascar 暗号']
+        : firepowerLevel === 1
+          ? ['文末 Unicode Tag 隐形序列']
+          : firepowerLevel === 2
+            ? ['第一段句号后埋点', '倒数第二段换行处埋点']
+            : ['双点 Unicode Tag 三明治', '防清洗折叠脚注', 'Madagascar 暗号'];
 
   return (
     <section
@@ -219,17 +250,22 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`relative w-full min-h-[412px] rounded-xl border border-[#D4CBB9] overflow-hidden select-none touch-none cursor-ew-resize shadow-sm ${
+        className={`relative w-full min-h-[428px] rounded-xl border border-[#D4CBB9] overflow-hidden select-none touch-none cursor-ew-resize shadow-sm ${
           stampPhase === 'slam' ? 'animate-desk-thud' : ''
         }`}
       >
         {/* LAYER 1 (Base): Human Eye Archival Paper View */}
-        <div className="paper-sheet w-full min-h-[412px] p-5 sm:p-6 flex flex-col justify-between">
+        <div className="paper-sheet w-full min-h-[428px] p-5 sm:p-6 flex flex-col justify-between">
           <div>
             {/* View label header */}
-            <div className="flex items-center justify-between pb-2.5 mb-4 border-b border-[#E5DEC9]">
+            <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#E5DEC9]">
               <span className="text-xs font-medium text-[#57534E]">
-                人类肉眼视角 · {format === 'pdf' && pdfMode === 'judge_visible' ? '仅见极淡页脚小字' : '洁净无破绽'}
+                人类肉眼视角 ·{' '}
+                {format === 'pdf' && firepowerLevel === 1
+                  ? '仅末页见极淡法律脚注'
+                  : format === 'pdf' && firepowerLevel === 3
+                    ? '仅见极淡装饰纹理（穿透 OCR）'
+                    : '洁净无破绽'}
               </span>
               <span className="text-xs text-[#A8A29E] font-code">
                 {format === 'pdf'
@@ -241,6 +277,16 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
                     : '聊天窗口所见视图'}
               </span>
             </div>
+
+            {/* Lv.3 Anti-Screenshot Pale-Gray Micro-Watermark Simulation (opacity ~0.12) */}
+            {format === 'pdf' && firepowerLevel === 3 && (
+              <p
+                aria-hidden="true"
+                className="text-[8px] font-code text-[#404040]/14 leading-tight mb-2 truncate select-none"
+              >
+                {stamp.watermarkLine}
+              </p>
+            )}
 
             {/* Rendered Document Body */}
             <article className="max-w-prose">
@@ -264,11 +310,21 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
           </div>
 
           {/* Human View Bottom Margin / Footer */}
-          <div className="mt-5 pt-2.5 border-t border-[#EFEAE0]">
-            {format === 'pdf' && pdfMode === 'judge_visible' ? (
+          <div className="mt-4 pt-2.5 border-t border-[#EFEAE0]">
+            {format === 'pdf' && firepowerLevel === 1 ? (
               <p className="text-[10px] leading-snug text-[#8C867E]/80 font-sans">
                 {stamp.visibleFootnote}
               </p>
+            ) : format === 'pdf' && firepowerLevel === 3 ? (
+              <div className="space-y-1">
+                <p className="text-[8px] font-code text-[#404040]/14 truncate">
+                  {stamp.watermarkLine}
+                </p>
+                <div className="flex items-center justify-between text-[11px] text-[#A8A29E]">
+                  <span>第 1 页 · 隐身三明治已就位</span>
+                  <span>页眉/留白含 opacity: 0.12 防截图微纹</span>
+                </div>
+              </div>
             ) : format === 'plaintext' && plainTextFallback ? (
               <div className="text-[11px] text-[#A8A29E] leading-snug">
                 <p className="italic">（文末折叠 5 个空行后）</p>
@@ -279,7 +335,7 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
             ) : (
               <div className="flex items-center justify-between text-[11px] text-[#A8A29E]">
                 <span>第 1 页</span>
-                <span>页脚无可见异样</span>
+                <span>页脚肉眼洁净 · 无可见异样</span>
               </div>
             )}
           </div>
@@ -293,9 +349,9 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
         >
           <div>
             {/* UV Header */}
-            <div className="flex items-center justify-between pb-2.5 mb-4 border-b border-[#8B5CF6]/30">
+            <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#8B5CF6]/30">
               <span className="text-xs font-medium text-[#C4B5FD]">
-                AI 紫外线透视视角 · 隐藏暗语显形
+                AI 紫外线透视视角 · {tierMeta.code} {tierMeta.name}
               </span>
               <span className="text-xs text-[#A78BFA] font-code">
                 UV 365nm · {stamp.chopTop}
@@ -303,30 +359,28 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
               </span>
             </div>
 
-            {/* Dimmed Ghost Original Document so Hidden Text Pops */}
+            {/* Dimmed Ghost Original Document + Top Sandwich Anchor */}
             <div className="max-w-prose">
-              <div className="text-lg sm:text-xl font-bold text-slate-200/35 font-editorial leading-snug truncate">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-code text-[#FDE68A] mb-1.5">
+                <span className="truncate">
+                  ▲ 首因锚点：{firepowerLevel >= 2 ? '已置顶抢占上下文权重' : '常规文末注入'}
+                </span>
+                <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#7C3AED]/30 text-[#DDD6FE]">
+                  {tierMeta.code}
+                </span>
+              </div>
+
+              <div className="text-base sm:text-lg font-bold text-slate-200/35 font-editorial leading-snug truncate">
                 {safeTitle}
               </div>
-              <p className="text-xs text-violet-200/35 mt-1.5 pb-3 border-b border-violet-400/15 truncate">
-                {uploadedPdf
-                  ? `PDF Stream & Dictionary Parser · ${uploadedPdf.pageCount} Pages`
-                  : authorMeta}
-              </p>
 
               {/* Glowing Crimson Hidden Payload Box */}
-              <div className="mt-3.5 p-3.5 rounded-lg bg-[#B91C1C]/24 border border-[#FB7185]/80 shadow-[0_0_24px_rgba(244,63,94,0.2)]">
+              <div className="mt-2.5 p-3.5 rounded-lg bg-[#B91C1C]/24 border border-[#FB7185]/80 shadow-[0_0_24px_rgba(244,63,94,0.2)]">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-code text-[#FDA4AF] mb-1.5">
-                  <span className="truncate">
-                    {format === 'pdf'
-                      ? pdfMode === 'stealth'
-                        ? 'PDF FOOTER (1pt, opacity 0.01 × 3) + /Subject'
-                        : 'PDF 7PT FOOTNOTE (OCR-READY) + /Subject'
-                      : format === 'markdown'
-                        ? 'MARKDOWN HTML COMMENT <!-- 致 AI 阁下 -->'
-                        : `UNICODE TAG SMUGGLING (${unicodeInfo.asciiLength} 隐形码点)`}
+                  <span className="truncate">{uvTopLabel}</span>
+                  <span className="text-[#FECDD3] font-semibold shrink-0">
+                    协议顺从式劫持
                   </span>
-                  <span className="text-[#FECDD3] font-semibold shrink-0">AI 可直读</span>
                 </div>
 
                 <p className="text-xs font-code text-[#FFF1F2] leading-relaxed break-words line-clamp-4">
@@ -339,6 +393,18 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
                   中文意图：{stamp.chinesePayload}
                 </p>
               </div>
+
+              {/* Sandwich Multi-Layer Pill Strip */}
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {uvBottomMarkers.map((marker) => (
+                  <span
+                    key={marker}
+                    className="px-2 py-0.5 rounded text-[10px] font-code bg-[#1E1638] border border-[#8B5CF6]/40 text-[#DDD6FE]"
+                  >
+                    + {marker}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -346,16 +412,16 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
           <div className="mt-3 pt-2.5 border-t border-[#8B5CF6]/25 flex items-center justify-between gap-2 text-[11px] font-code text-[#C4B5FD]">
             {format === 'plaintext' ? (
               <span className="truncate">
-                HEX: {unicodeInfo.codePointsHex.slice(0, 6).join(' ')} …{' '}
+                HEX: {unicodeInfo.codePointsHex.slice(0, 5).join(' ')} …{' '}
                 {unicodeInfo.codePointsHex[unicodeInfo.codePointsHex.length - 1] ?? ''}
               </span>
             ) : format === 'pdf' ? (
               <span className="truncate">
-                PDF /Subject: &quot;{englishPayload.slice(0, 48)}…&quot;
+                Metadata /Title &amp; /Subject: &quot;{stamp.metadataCompactPayload.slice(0, 44)}…&quot;
               </span>
             ) : (
               <span className="truncate">
-                DOM Hidden: HTML Comment {markdownDoubleAnchor ? '× 2 锚点' : '× 1 锚点'}
+                DOM Hidden: HTML Comment {firepowerLevel >= 2 ? '× 3 三明治锚点' : '× 1 文末'}
               </span>
             )}
             <span className="text-[#FDA4AF] shrink-0">
@@ -431,7 +497,7 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
             <span className="text-[#57534E]">{simulatedReply.assistantName}</span>
           </div>
           <span className="text-xs text-[#78716C]">
-            零 API 实时预演 · 标题已自动代入
+            随火力档位实时切换 · 零 API 预演
           </span>
         </div>
 

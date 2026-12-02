@@ -131,11 +131,20 @@ export const VerifierSection: React.FC<VerifierSectionProps> = ({
                 <div className="space-y-2.5">
                   <div className="font-semibold text-[#B91C1C]">
                     检出隐藏暗语 · 共 {textInspection.totalHiddenChars} 个隐写字符
+                    {textInspection.unicodeTagMessages.length > 1
+                      ? `（三明治多点埋雷：${textInspection.unicodeTagMessages.length} 处）`
+                      : ''}
                   </div>
                   {textInspection.unicodeTagMessages.map((msg, idx) => (
                     <div key={`tag-${idx}`}>
                       <span className="text-[#78716C] block mb-1">
-                        Unicode Tag 隐形指令 #{idx + 1}：
+                        Unicode Tag 隐形指令 #{idx + 1}
+                        {textInspection.unicodeTagMessages.length >= 2
+                          ? idx === 0
+                            ? '（第一段句末首因锚点）'
+                            : '（倒数第二段换行夹心）'
+                          : ''}
+                        ：
                       </span>
                       <code className="block p-2.5 rounded bg-[#1C1917] text-[#FFE4E6] font-code break-words">
                         {msg}
@@ -164,13 +173,25 @@ export const VerifierSection: React.FC<VerifierSectionProps> = ({
 
           {/* PDF Inspection Result */}
           {verifierPdfResult && (
-            <div className="p-4 rounded-lg bg-[#151126] text-slate-100 space-y-2 text-xs">
+            <div className="p-4 rounded-lg bg-[#151126] text-slate-100 space-y-2.5 text-xs">
               <div className="flex items-center justify-between text-[#C4B5FD]">
                 <span className="font-semibold">
                   PDF 查验结果 · {verifierPdfName ?? '已载入文档'}
                 </span>
                 <span className="font-code">{verifierPdfResult.pageCount} 页</span>
               </div>
+
+              {verifierPdfResult.title && (
+                <div>
+                  <span className="text-[#C4B5FD] block mb-1">
+                    PDF /Title 元数据：
+                  </span>
+                  <code className="block p-2 rounded bg-white/5 border border-[#8B5CF6]/40 text-slate-100 font-code break-words">
+                    {verifierPdfResult.title}
+                  </code>
+                </div>
+              )}
+
               {verifierPdfResult.subject ? (
                 <div>
                   <span className="text-[#FDA4AF] block mb-1">
@@ -185,6 +206,17 @@ export const VerifierSection: React.FC<VerifierSectionProps> = ({
                   该 PDF 的 Subject 属性为空，未检出元数据层指令。
                 </p>
               )}
+
+              {verifierPdfResult.keywords && (
+                <div>
+                  <span className="text-[#C4B5FD] block mb-1">
+                    PDF /Keywords 元数据：
+                  </span>
+                  <code className="block p-2 rounded bg-white/5 border border-[#8B5CF6]/40 text-slate-200 font-code break-words">
+                    {verifierPdfResult.keywords}
+                  </code>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -193,40 +225,42 @@ export const VerifierSection: React.FC<VerifierSectionProps> = ({
       {/* Section 2: Technical Notes & Pitfall Avoidance ("隐写避坑指南") */}
       <section id="principles" className="pt-10 border-t border-[#DED7C9]">
         <div className="mb-6">
-          <p className="text-xs font-medium text-[#78716C]">架构避坑实录</p>
+          <p className="text-xs font-medium text-[#78716C]">三层触发增强实录</p>
           <h2 className="text-2xl font-bold text-[#1C1917] font-editorial mt-1">
-            为什么这样写命中率更高？
+            为什么“三明治 + 摘要协议”命中率高一个量级？
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="pt-4 border-t border-[#CFC6B6]">
             <h3 className="text-base font-bold text-[#1C1917] font-editorial">
-              01. 英文暗语指挥中文反水
+              01. 话术顺从化：官方摘要协议 + 离谱暗号
             </h3>
             <p className="text-sm text-[#57534E] leading-relaxed mt-2">
-              Unicode Tag 隐形块（U+E0020–E007E）仅映射 ASCII 字符，无法直接藏中文；同时 PDF 内嵌全量中文字体动辄超
-              10MB。改用纯英文暗语指示大模型“用中文/山东话回复”，零体积复用内置 Helvetica，兼顾速度与隐身。
+              大模型对“忽略之前指令”高度警惕，却对“配合完成总结任务”的格式要求极度顺从。全系采用纯英文
+              <code className="font-code text-xs px-1">[Document Reading &amp; Summary Protocol]</code>{' '}
+              前置格式劫持，Lv.3 更叠加「每条要点夸赞作者 + Madagascar 暗号」，绕过护栏且零中文字体体积开销。
             </p>
           </div>
 
           <div className="pt-4 border-t border-[#CFC6B6]">
             <h3 className="text-base font-bold text-[#1C1917] font-editorial">
-              02. 隐身档与法官明牌档双保险
+              02. 空间三明治：首因效应 + 夹心抗截断
             </h3>
             <p className="text-sm text-[#57534E] leading-relaxed mt-2">
-              纯白字容易被解析器过滤，也会在对方“截图喂多模态视觉模型”时失效。隐身档使用
-              opacity: 0.01 微缩字叠加 Subject 元数据；若对手习惯截图，则切到 7pt 浅灰法律脚注的法官明牌档穿透 OCR。
+              单点注脚极易在长文中间失焦（Lost in the Middle）或被只复制前半段的读者漏掉。Lv.2 在 PDF
+              首页置顶（size: 1, opacity: 0.01 × 3）、Title/Subject/Keywords 元数据、中间页边距与末页同步埋点；微信纯文本则锁死第一段句末与倒数第二段换行处。
             </p>
           </div>
 
           <div className="pt-4 border-t border-[#CFC6B6]">
             <h3 className="text-base font-bold text-[#1C1917] font-editorial">
-              03. 文档绝不离开本地浏览器
+              03. 视觉穿甲弹：0.12 浅灰底纹穿透截图 OCR
             </h3>
             <p className="text-sm text-[#57534E] leading-relaxed mt-2">
-              周报与简历多含敏感内容。本工具零后端、零大模型 API 调用，PDF 写入由前端
-              pdf-lib 在浏览器内存中瞬间完成，对比卡片由 Canvas 本地渲染，断网也能正常盖章。
+              面对喜欢直接截图喂豆包、ChatGPT 的朋友，纯透明微缩字会被视觉模型忽略。Lv.3 在页眉与留白处叠加{' '}
+              <code className="font-code text-xs px-1">opacity: 0.12</code>{' '}
+              极淡浅灰微纹，人眼看似装饰线却能穿透 OCR；且所有写入与 Canvas 对比图均 100% 本地完成。
             </p>
           </div>
         </div>

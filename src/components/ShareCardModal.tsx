@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, X } from 'lucide-react';
-import type { OutputFormat, PdfStealthMode, StampTemplate } from '../core/stamps';
+import type { FirepowerLevel, OutputFormat, StampTemplate } from '../core/stamps';
 import {
   renderShareCardDataUrl,
   type ShareAspect,
@@ -13,7 +13,7 @@ interface ShareCardModalProps {
   docBody: string;
   stamp: StampTemplate;
   format: OutputFormat;
-  pdfMode: PdfStealthMode;
+  firepowerLevel: FirepowerLevel;
   englishPayload: string;
 }
 
@@ -24,7 +24,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   docBody,
   stamp,
   format,
-  pdfMode,
+  firepowerLevel,
   englishPayload,
 }) => {
   const [aspect, setAspect] = useState<ShareAspect>('3:4');
@@ -46,10 +46,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       docBody,
       stamp,
       format,
-      pdfMode,
+      firepowerLevel,
       englishPayload,
     });
-  }, [open, aspect, docTitle, docBody, stamp, format, pdfMode, englishPayload]);
+  }, [open, aspect, docTitle, docBody, stamp, format, firepowerLevel, englishPayload]);
 
   if (!open) return null;
 

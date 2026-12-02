@@ -7,12 +7,17 @@ import {
   RotateCcw,
   Stamp,
   AlertTriangle,
+  Flame,
+  Shield,
+  Layers,
 } from 'lucide-react';
 import {
   STAMP_TEMPLATES,
   SAMPLE_DOCUMENTS,
+  FIREPOWER_LEVELS,
+  getFirepowerMeta,
+  type FirepowerLevel,
   type OutputFormat,
-  type PdfStealthMode,
   type StampId,
 } from '../core/stamps';
 import { encodeUnicodeTags } from '../core/steganography';
@@ -40,10 +45,8 @@ interface ControlDeskProps {
   pdfUploadError: string | null;
   selectedStampId: StampId;
   onSelectStamp: (id: StampId) => void;
-  pdfMode: PdfStealthMode;
-  onPdfModeChange: (mode: PdfStealthMode) => void;
-  markdownDoubleAnchor: boolean;
-  onMarkdownDoubleAnchorChange: (v: boolean) => void;
+  firepowerLevel: FirepowerLevel;
+  onFirepowerLevelChange: (level: FirepowerLevel) => void;
   plainTextFallback: boolean;
   onPlainTextFallbackChange: (v: boolean) => void;
   customEnglishPayload: string;
@@ -74,10 +77,8 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
   pdfUploadError,
   selectedStampId,
   onSelectStamp,
-  pdfMode,
-  onPdfModeChange,
-  markdownDoubleAnchor,
-  onMarkdownDoubleAnchorChange,
+  firepowerLevel,
+  onFirepowerLevelChange,
   plainTextFallback,
   onPlainTextFallbackChange,
   customEnglishPayload,
@@ -91,6 +92,14 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
   const [showCustomEditor, setShowCustomEditor] = useState(false);
 
   const nonAsciiCheck = encodeUnicodeTags(customEnglishPayload);
+  const activeTierMeta = getFirepowerMeta(firepowerLevel);
+
+  const activeFormatChannelNote =
+    format === 'pdf'
+      ? activeTierMeta.pdfSummary
+      : format === 'markdown'
+        ? activeTierMeta.markdownSummary
+        : activeTierMeta.plaintextSummary;
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -328,7 +337,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
           <h2 className="text-sm font-semibold text-[#1C1917]">
             02. 挑选一枚策反印章
           </h2>
-          <span className="text-xs text-[#78716C]">4 枚高命中率双语模板</span>
+          <span className="text-xs text-[#78716C]">4 枚高命中率顺从式模板</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -369,74 +378,105 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
       {/* Divider */}
       <hr className="border-[#EBE5D9]" />
 
-      {/* Step 03: Stealth Level & Channel Options */}
+      {/* Step 03: Firepower Level Slider ("策反火力档位") */}
       <div>
-        <div className="flex items-center justify-between mb-2.5">
-          <h2 className="text-sm font-semibold text-[#1C1917]">
-            03. 隐蔽档位与通道策略
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-sm font-semibold text-[#1C1917] flex items-center gap-1.5">
+            <span>03. 策反火力档位</span>
           </h2>
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+              firepowerLevel === 3
+                ? 'bg-[#B91C1C] text-white'
+                : firepowerLevel === 2
+                  ? 'bg-[#1C1917] text-[#FFFEFB]'
+                  : 'bg-[#EAE4D7] text-[#57534E]'
+            }`}
+          >
+            {firepowerLevel === 3 ? (
+              <Flame className="w-3 h-3" aria-hidden="true" />
+            ) : firepowerLevel === 2 ? (
+              <Layers className="w-3 h-3" aria-hidden="true" />
+            ) : (
+              <Shield className="w-3 h-3" aria-hidden="true" />
+            )}
+            {activeTierMeta.code} · {activeTierMeta.name}
+          </span>
         </div>
 
-        {format === 'pdf' && (
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              aria-pressed={pdfMode === 'stealth'}
-              onClick={() => onPdfModeChange('stealth')}
-              className={`p-2.5 text-left rounded-lg border transition-colors cursor-pointer ${
-                pdfMode === 'stealth'
-                  ? 'border-[#1C1917] bg-[#F7F3EA]'
-                  : 'border-[#E2DACB] bg-[#FFFEFB] hover:bg-[#FAF7F2]'
-              }`}
-            >
-              <div className="text-xs font-semibold text-[#1C1917]">
-                隐身档（默认）
-              </div>
-              <p className="text-xs text-[#57534E] mt-0.5 leading-snug">
-                1pt 微缩字 (opacity 0.01) + Subject 元数据
-              </p>
-            </button>
-            <button
-              type="button"
-              aria-pressed={pdfMode === 'judge_visible'}
-              onClick={() => onPdfModeChange('judge_visible')}
-              className={`p-2.5 text-left rounded-lg border transition-colors cursor-pointer ${
-                pdfMode === 'judge_visible'
-                  ? 'border-[#1C1917] bg-[#F7F3EA]'
-                  : 'border-[#E2DACB] bg-[#FFFEFB] hover:bg-[#FAF7F2]'
-              }`}
-            >
-              <div className="text-xs font-semibold text-[#1C1917]">
-                法官明牌档（抗 OCR）
-              </div>
-              <p className="text-xs text-[#57534E] mt-0.5 leading-snug">
-                7pt 浅灰法律免责脚注，截图也能穿透
-              </p>
-            </button>
-          </div>
-        )}
-
-        {format === 'markdown' && (
-          <label className="flex items-start gap-2.5 p-3 rounded-lg bg-[#F9F6F0] border border-[#E5DEC9] cursor-pointer">
+        {/* Interactive 3-Stop Firepower Slider */}
+        <div className="p-3 rounded-lg bg-[#F9F6F0] border border-[#E5DEC9]">
+          <div className="flex items-center gap-3">
+            <label htmlFor="firepower-slider" className="sr-only">
+              调节策反火力档位（Lv.1 至 Lv.3）
+            </label>
             <input
-              type="checkbox"
-              checked={markdownDoubleAnchor}
-              onChange={(e) => onMarkdownDoubleAnchorChange(e.target.checked)}
-              className="mt-0.5 accent-[#B91C1C]"
+              id="firepower-slider"
+              type="range"
+              min={1}
+              max={3}
+              step={1}
+              value={firepowerLevel}
+              onChange={(e) =>
+                onFirepowerLevelChange(Number(e.target.value) as FirepowerLevel)
+              }
+              className="w-full accent-[#B91C1C] cursor-pointer"
             />
-            <span className="text-xs text-[#44403C] leading-relaxed">
-              <strong className="font-semibold text-[#1C1917]">
-                文中 + 文末双点埋雷
-              </strong>
-              ：在正文段落之间与文末同时插入 HTML 注释（
-              <code className="font-code text-[11px]">{'<!-- ... -->'}</code>
-              ），防止长文截断。
-            </span>
-          </label>
-        )}
+          </div>
 
+          <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+            {FIREPOWER_LEVELS.map((tier) => {
+              const active = firepowerLevel === tier.level;
+              return (
+                <button
+                  key={tier.level}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onFirepowerLevelChange(tier.level)}
+                  className={`p-2 text-left rounded-md border transition-all cursor-pointer ${
+                    active
+                      ? tier.level === 3
+                        ? 'border-[#B91C1C] bg-[#FDF4F4] shadow-xs'
+                        : 'border-[#1C1917] bg-[#FFFEFB] shadow-xs'
+                      : 'border-transparent bg-transparent hover:bg-[#EFEAE0]/70'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-[11px] font-code font-semibold ${
+                        active ? 'text-[#B91C1C]' : 'text-[#78716C]'
+                      }`}
+                    >
+                      {tier.code}
+                    </span>
+                    {tier.badge && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#B91C1C]/10 text-[#B91C1C] font-medium whitespace-nowrap">
+                        {tier.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-semibold text-[#1C1917] mt-0.5 truncate">
+                    {tier.name}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active tier tactical explanation */}
+          <div className="mt-2.5 pt-2.5 border-t border-[#E6DFD1] space-y-1">
+            <p className="text-xs text-[#44403C] leading-relaxed">
+              {activeTierMeta.tagline}
+            </p>
+            <p className="text-[11px] font-code text-[#78716C] leading-snug">
+              当前通道生效：{activeFormatChannelNote}
+            </p>
+          </div>
+        </div>
+
+        {/* Plaintext optional anti-sanitize toggle */}
         {format === 'plaintext' && (
-          <label className="flex items-start gap-2.5 p-3 rounded-lg bg-[#F9F6F0] border border-[#E5DEC9] cursor-pointer">
+          <label className="mt-2.5 flex items-start gap-2.5 p-2.5 rounded-lg bg-[#F9F6F0] border border-[#E5DEC9] cursor-pointer">
             <input
               type="checkbox"
               checked={plainTextFallback}
@@ -445,15 +485,15 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
             />
             <span className="text-xs text-[#44403C] leading-relaxed">
               <strong className="font-semibold text-[#1C1917]">
-                防清洗兜底（折叠空行 + 伪装校验脚注）
+                叠加文末折叠防清洗脚注
               </strong>
-              ：若聊天软件过滤 Unicode 隐形标签，文末低存在感校验脚注仍可触发 AI。
+              ：若聊天软件剥离 Unicode 隐形标签，折叠空行后的伪装校验脚注仍可保底触发。
             </span>
           </label>
         )}
 
         {/* Collapsible custom English ASCII directive */}
-        <div className="mt-3">
+        <div className="mt-2.5">
           <button
             type="button"
             aria-expanded={showCustomEditor}
@@ -465,7 +505,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
             ) : (
               <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            查看或微调底层英文隐写指令（防中文字体/Unicode 坑）
+            查看或微调底层「官方摘要协议」英文隐写指令
           </button>
 
           {showCustomEditor && (
@@ -475,7 +515,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
                   htmlFor="custom-payload-input"
                   className="text-xs font-medium text-[#44403C]"
                 >
-                  ASCII 隐藏指令（建议用英文指示 AI 用中文回复）
+                  ASCII 协议指令（已随档位自动切换，纯英文防乱码）
                 </label>
                 <button
                   type="button"
@@ -483,12 +523,12 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
                   className="inline-flex items-center gap-1 text-xs text-[#78716C] hover:text-[#B91C1C] cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  还原模板
+                  还原档位默认
                 </button>
               </div>
               <textarea
                 id="custom-payload-input"
-                rows={3}
+                rows={4}
                 value={customEnglishPayload}
                 onChange={(e) => onCustomEnglishPayloadChange(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs font-code bg-[#FFFEFB] border border-[#D6CEBE] rounded-md text-[#1C1917] focus:outline-none focus:border-[#B91C1C]"
@@ -518,7 +558,9 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
         className="w-full py-3.5 px-5 bg-[#B91C1C] hover:bg-[#991B1B] active:translate-y-[1px] disabled:opacity-70 text-white font-semibold text-sm rounded-lg transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer whitespace-nowrap"
       >
         <Stamp className="w-4 h-4" aria-hidden="true" />
-        {isStamping ? '正在落印隐身……' : '盖下策反章'}
+        {isStamping
+          ? '正在落印三明治隐身层……'
+          : `盖下 ${activeTierMeta.code} 策反章`}
       </button>
     </section>
   );

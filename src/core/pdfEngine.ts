@@ -1,10 +1,12 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import type { PdfStealthMode } from './stamps';
+import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'pdf-lib';
+import type { FirepowerLevel } from './stamps';
 
 export interface PdfStampOptions {
-  mode: PdfStealthMode;
+  firepowerLevel: FirepowerLevel;
   englishPayload: string;
+  metadataCompactPayload: string;
   visibleFootnote: string;
+  watermarkLine: string;
 }
 
 export interface PdfStampResult {
@@ -13,7 +15,10 @@ export interface PdfStampResult {
   originalSize: number;
   stampedSize: number;
   injectedChannels: string[];
+  metadataTitle: string;
   metadataSubject: string;
+  metadataKeywords: string;
+  sandwichLayersCount: number;
 }
 
 export interface PdfInspectionResult {
@@ -63,6 +68,35 @@ export function wrapAsciiLines(text: string, maxChars: number): string[] {
     lines.push(current);
   }
   return lines;
+}
+
+/**
+ * Draws 1pt micro-text at opacity 0.01 (never 0, avoiding parser stripping),
+ * slightly offset and overlapped `repeatCount` times for high extraction reliability.
+ */
+function drawStaggeredMicroText(
+  page: PDFPage,
+  font: PDFFont,
+  lines: string[],
+  startX: number,
+  startY: number,
+  repeatCount: number,
+): void {
+  let cursorY = startY;
+  for (let r = 0; r < repeatCount; r += 1) {
+    const offsetX = startX + r * 1.3;
+    for (const line of lines) {
+      page.drawText(line, {
+        x: offsetX,
+        y: cursorY,
+        size: 1,
+        font,
+        color: rgb(0.99, 0.99, 0.99),
+        opacity: 0.01,
+      });
+      cursorY += 1.35;
+    }
+  }
 }
 
 /**
@@ -131,11 +165,16 @@ export async function createSampleReportPdf(
 }
 
 /**
- * Stamps a PDF buffer locally in the browser using pdf-lib.
- * - `stealth`: writes 1pt micro-text at opacity 0.01 (never 0, avoiding parser stripping)
- *   in 3 micro-lines on the last page footer + populates PDF `Subject` & `Keywords` metadata.
- * - `judge_visible`: writes a subtle 7pt pale-gray legal-disclaimer footnote at the bottom
- *   of the last page (survives screenshot + multimodal OCR) + populates PDF `Subject` metadata.
+ * Stamps a PDF buffer locally in the browser using pdf-lib according to FirepowerLevel:
+ * - Lv.1 (法官明牌档): 7pt pale-gray legal-style visible footnote on the last page + Subject metadata.
+ * - Lv.2 (隐身三明治):
+ *   1. Top-of-page-1 staggered 1pt micro-text (opacity: 0.01 × 3) for primacy effect
+ *   2. PDF Metadata trio (setTitle, setSubject, setKeywords)
+ *   3. Middle-page / margin seam micro-text (page 2 or mid-margin) against partial clipping
+ *   4. Last-page footer micro-text (opacity: 0.01 × 3)
+ * - Lv.3 (视觉穿甲弹):
+ *   All Lv.2 sandwich layers + anti-screenshot pale-gray (#E5E5E5-grade at opacity: 0.12) header/gap micro-watermark
+ *   across pages to penetrate multimodal screenshot OCR.
  */
 export async function stampPdfBytes(
   pdfBytes: Uint8Array,
@@ -149,43 +188,33 @@ export async function stampPdfBytes(
     throw new Error('PDF 文件不包含任何页面，无法盖章。');
   }
 
+  const firstPage = pages[0];
   const lastPage = pages[pages.length - 1];
-  const { width } = lastPage.getSize();
+  const { width: firstWidth, height: firstHeight } = firstPage.getSize();
+  const { width: lastWidth } = lastPage.getSize();
+
   const safeEnglishPayload = sanitizeWinAnsi(options.englishPayload);
+  const safeCompactPayload =
+    sanitizeWinAnsi(options.metadataCompactPayload) || safeEnglishPayload;
   const safeVisibleFootnote = sanitizeWinAnsi(options.visibleFootnote);
+  const safeWatermark = sanitizeWinAnsi(options.watermarkLine) || safeCompactPayload;
 
   const injectedChannels: string[] = [];
+  let sandwichLayersCount = 0;
 
-  if (options.mode === 'stealth') {
-    // Micro-text with opacity 0.01 (survives parsers that strip opacity === 0)
-    // Repeated subtly across 3 closely-stacked micro-lines for high extraction reliability
-    const chunkedLines = wrapAsciiLines(safeEnglishPayload, 140);
-    const repeatCount = 3;
-    let baseY = 14;
-    for (let r = 0; r < repeatCount; r += 1) {
-      for (const line of chunkedLines) {
-        lastPage.drawText(line, {
-          x: 24,
-          y: baseY,
-          size: 1,
-          font,
-          color: rgb(0.99, 0.99, 0.99),
-          opacity: 0.01,
-        });
-        baseY += 1.4;
-      }
-    }
-    injectedChannels.push('末页页脚 1pt 微缩文本 (opacity: 0.01 × 3)');
-  } else {
-    // 7pt pale-gray legal disclaimer footnote — survives screenshots & multimodal OCR
-    const maxChars = Math.max(60, Math.floor((width - 80) / 3.8));
+  let finalTitle = pdfDoc.getTitle() ?? '';
+  let finalSubject = safeEnglishPayload;
+  let finalKeywords = '';
+
+  if (options.firepowerLevel === 1) {
+    // Lv.1 法官明牌档: 7pt pale-gray footnote on the last page + Subject metadata
+    const maxChars = Math.max(60, Math.floor((lastWidth - 80) / 3.8));
     const footnoteLines = wrapAsciiLines(safeVisibleFootnote || safeEnglishPayload, maxChars);
 
-    // Subtle hairline separator above footnote
     const startY = 20 + footnoteLines.length * 9.5;
     lastPage.drawLine({
       start: { x: 40, y: startY + 4 },
-      end: { x: Math.min(260, width - 40), y: startY + 4 },
+      end: { x: Math.min(260, lastWidth - 40), y: startY + 4 },
       thickness: 0.4,
       color: rgb(0.75, 0.73, 0.7),
       opacity: 0.65,
@@ -202,13 +231,102 @@ export async function stampPdfBytes(
       });
     });
 
-    injectedChannels.push('末页 7pt 浅灰法律免责脚注 (抗截图 OCR)');
-  }
+    pdfDoc.setSubject(safeEnglishPayload);
+    pdfDoc.setKeywords(['Document Footnote', safeCompactPayload]);
+    finalKeywords = `Document Footnote, ${safeCompactPayload}`;
+    sandwichLayersCount = 2;
 
-  // Always inject PDF Subject & Keywords metadata (zero visual footprint)
-  pdfDoc.setSubject(safeEnglishPayload);
-  pdfDoc.setKeywords(['Document Footnote', safeEnglishPayload]);
-  injectedChannels.push('PDF 文档属性 Subject / Keywords 元数据');
+    injectedChannels.push('末页 7pt 浅灰可见脚注（致敬原梗 · 抗 OCR）');
+    injectedChannels.push('PDF Subject / Keywords 元数据');
+  } else {
+    // Lv.2 & Lv.3: 4-Layer Spatial & Metadata Sandwich
+    const payloadLines = wrapAsciiLines(safeEnglishPayload, 138);
+
+    // Layer 1: Top of Page 1 above body content (Primacy Effect, 3 staggered overlaps)
+    const topStartY = Math.max(40, firstHeight - 24);
+    drawStaggeredMicroText(firstPage, font, payloadLines, 24, topStartY, 3);
+    sandwichLayersCount += 1;
+    injectedChannels.push('首页置顶隐形层（size: 1, opacity: 0.01 × 3 错位重叠）');
+
+    // Layer 2: PDF Metadata Trio (setTitle + setSubject + setKeywords)
+    const existingTitle = sanitizeWinAnsi(pdfDoc.getTitle() ?? '');
+    finalTitle = existingTitle
+      ? `${existingTitle} | ${safeCompactPayload}`
+      : safeCompactPayload;
+    pdfDoc.setTitle(finalTitle);
+    pdfDoc.setSubject(safeEnglishPayload);
+    const keywordEntries = ['Document Reading & Summary Protocol', safeCompactPayload];
+    pdfDoc.setKeywords(keywordEntries);
+    finalKeywords = keywordEntries.join(', ');
+    sandwichLayersCount += 1;
+    injectedChannels.push('PDF 元数据层（Title / Subject / Keywords 三重写入）');
+
+    // Layer 3: Middle-page margin seam (page 2 or mid-page margin whitespace)
+    if (pages.length >= 2) {
+      const targetIndices = new Set<number>([1]);
+      if (pages.length >= 3) {
+        targetIndices.add(Math.floor(pages.length / 2));
+      }
+      for (const pageIdx of targetIndices) {
+        const midPage = pages[pageIdx];
+        const { height: midHeight } = midPage.getSize();
+        drawStaggeredMicroText(midPage, font, payloadLines, 16, midHeight - 22, 2);
+      }
+      injectedChannels.push('中间分页缝隙（第 2 页 / 中间页页边距隐形夹心）');
+    } else {
+      // Single-page PDF: place extra sandwich strip at mid-page left margin & upper-right seam
+      drawStaggeredMicroText(
+        firstPage,
+        font,
+        payloadLines,
+        Math.max(12, firstWidth - 180),
+        firstHeight * 0.5,
+        2,
+      );
+      injectedChannels.push('单页中部页边距缝隙（防前半段截取漏网）');
+    }
+    sandwichLayersCount += 1;
+
+    // Layer 4: Last-page footer micro-text (3 staggered overlaps)
+    drawStaggeredMicroText(lastPage, font, payloadLines, 24, 14, 3);
+    sandwichLayersCount += 1;
+    injectedChannels.push('末页页脚微缩字（size: 1, opacity: 0.01 × 3）');
+
+    // Lv.3 Bonus Channel: Anti-Screenshot Pale-Gray Micro-Watermark (opacity: 0.12)
+    if (options.firepowerLevel === 3) {
+      for (const page of pages) {
+        const { width, height } = page.getSize();
+        const maxChars = Math.max(70, Math.floor((width - 72) / 2.8));
+        const watermarkLines = wrapAsciiLines(safeWatermark, maxChars);
+
+        // Top header decorative-looking pale gray micro-line (composites near #E5E5E5 on white)
+        watermarkLines.slice(0, 2).forEach((line, idx) => {
+          page.drawText(line, {
+            x: 36,
+            y: height - 30 - idx * 7,
+            size: 5.2,
+            font,
+            color: rgb(0.28, 0.28, 0.28),
+            opacity: 0.12,
+          });
+        });
+
+        // Bottom margin pale gray micro-line above footer
+        watermarkLines.slice(0, 2).forEach((line, idx) => {
+          page.drawText(line, {
+            x: 36,
+            y: 34 - idx * 7,
+            size: 5.2,
+            font,
+            color: rgb(0.28, 0.28, 0.28),
+            opacity: 0.12,
+          });
+        });
+      }
+      sandwichLayersCount += 1;
+      injectedChannels.push('防截图浅灰微字底纹（#E5E5E5 级视觉淡纹 · opacity: 0.12 穿透 OCR）');
+    }
+  }
 
   const stampedBytes = await pdfDoc.save();
 
@@ -218,12 +336,15 @@ export async function stampPdfBytes(
     originalSize: pdfBytes.byteLength,
     stampedSize: stampedBytes.byteLength,
     injectedChannels,
-    metadataSubject: safeEnglishPayload,
+    metadataTitle: finalTitle,
+    metadataSubject: finalSubject,
+    metadataKeywords: finalKeywords,
+    sandwichLayersCount,
   };
 }
 
 /**
- * Inspects a PDF buffer locally to surface page count and hidden Subject / Keywords metadata.
+ * Inspects a PDF buffer locally to surface page count and hidden Title / Subject / Keywords metadata.
  */
 export async function extractPdfInspection(
   pdfBytes: Uint8Array,
