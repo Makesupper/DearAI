@@ -176,15 +176,15 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
   return (
     <section
       aria-label="紫外线双视角透视与导出区"
-      className="flex flex-col gap-4"
+      className="w-full h-full flex flex-col gap-4"
     >
       {/* Top Inspection Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2 text-xs text-[#57534E] min-w-0">
-          <span className="font-semibold text-[#1C1917] whitespace-nowrap">
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2 text-xs text-[#57534E] min-w-0 flex-1">
+          <span className="font-semibold text-[#1C1917] whitespace-nowrap shrink-0">
             紫外线透视台
           </span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="shrink-0">·</span>
           <span className="truncate">{channelSummary}</span>
           {hasStampedOnce && (
             <>
@@ -250,12 +250,12 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className={`relative w-full min-h-[428px] rounded-xl border border-[#D4CBB9] overflow-hidden select-none touch-none cursor-ew-resize shadow-sm ${
+        className={`relative w-full flex-1 min-h-[456px] rounded-xl border border-[#D4CBB9] overflow-hidden select-none touch-none cursor-ew-resize shadow-sm ${
           stampPhase === 'slam' ? 'animate-desk-thud' : ''
         }`}
       >
         {/* LAYER 1 (Base): Human Eye Archival Paper View */}
-        <div className="paper-sheet w-full min-h-[428px] p-5 sm:p-6 flex flex-col justify-between">
+        <div className="paper-sheet w-full h-full min-h-[456px] p-5 sm:p-6 flex flex-col justify-between">
           <div>
             {/* View label header */}
             <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-[#E5DEC9]">
@@ -514,7 +514,7 @@ export const UvInspectionStage: React.FC<UvInspectionStageProps> = ({
       </div>
 
       {/* One-Click Export & Viral Share Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      <div className="bg-[#FFFEFB] border border-[#DED7C9] rounded-xl px-4 py-3.5 lg:px-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"

@@ -382,8 +382,8 @@ export default function App() {
         </div>
 
         {/* Core 2-Column Single-Page Workbench (Control Desk + UV X-Ray Inspection Stage) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          <div className="lg:col-span-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
+          <div className="lg:col-span-5 flex">
             <ControlDesk
               format={format}
               onFormatChange={(nextFmt) => {
@@ -429,7 +429,7 @@ export default function App() {
             />
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 flex">
             <UvInspectionStage
               format={format}
               firepowerLevel={firepowerLevel}

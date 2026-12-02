@@ -113,10 +113,11 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
   return (
     <section
       aria-label="文档输入与印章控制台"
-      className="flex flex-col gap-4 bg-[#FFFEFB] border border-[#DED7C9] rounded-xl p-4 lg:p-5"
+      className="w-full h-full flex flex-col justify-between gap-4 bg-[#FFFEFB] border border-[#DED7C9] rounded-xl p-4 lg:p-5"
     >
-      {/* Step 01: Output Format Segmented Control */}
-      <div>
+      <div className="flex flex-col gap-3.5">
+        {/* Step 01: Output Format Segmented Control */}
+        <div>
         <div className="flex items-center justify-between mb-2.5">
           <h2 className="text-sm font-semibold text-[#1C1917]">
             01. 选择载体与文档内容
@@ -351,7 +352,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectStamp(stamp.id)}
-                className={`text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] ${
+                className={`h-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] ${
                   active
                     ? 'border-[#B91C1C] bg-[#FDF6F5]'
                     : 'border-[#E2DACB] bg-[#FFFEFB] hover:border-[#C5BBA8] hover:bg-[#FAF7F2]'
@@ -367,7 +368,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
                   <div className="text-sm font-semibold text-[#1C1917] leading-snug">
                     {stamp.name}
                   </div>
-                  <p className="text-xs text-[#57534E] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#57534E] mt-0.5 leading-snug line-clamp-2">
                     {stamp.tagline}
                   </p>
                 </div>
@@ -408,7 +409,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
 
         {/* Interactive 3-Stop Firepower Slider */}
         <div className="p-3 rounded-lg bg-[#F9F6F0] border border-[#E5DEC9]">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center px-[14.5%]">
             <label htmlFor="firepower-slider" className="sr-only">
               调节策反火力档位（Lv.1 至 Lv.3）
             </label>
@@ -426,7 +427,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+          <div className="grid grid-cols-3 gap-1.5 mt-2">
             {FIREPOWER_LEVELS.map((tier) => {
               const active = firepowerLevel === tier.level;
               return (
@@ -466,7 +467,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
           </div>
 
           {/* Active tier tactical explanation */}
-          <div className="mt-2.5 pt-2.5 border-t border-[#E6DFD1] space-y-1">
+          <div className="mt-2.5 pt-2 border-t border-[#E6DFD1] space-y-1">
             <p className="text-xs text-[#44403C] leading-relaxed">
               {activeTierMeta.tagline}
             </p>
@@ -550,6 +551,7 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
             </div>
           )}
         </div>
+      </div>
       </div>
 
       {/* Dominant Primary CTA */}
