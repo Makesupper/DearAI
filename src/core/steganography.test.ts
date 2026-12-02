@@ -79,8 +79,8 @@ test('Plain text sandwich injection embeds Unicode Tags after first-paragraph pe
   assert.ok(fullInspected.unicodeTagMessages[0].includes('Document Reading & Summary Protocol'));
 });
 
-test('All 4 stamp templates have 100% pure ASCII payloads across all 3 firepower levels', () => {
-  assert.equal(STAMP_TEMPLATES.length, 4);
+test('All 6 stamp templates have 100% pure ASCII payloads across all 3 firepower levels', () => {
+  assert.equal(STAMP_TEMPLATES.length, 6);
   for (const stamp of STAMP_TEMPLATES) {
     for (const level of [1, 2, 3] as const) {
       const payload = getPayloadForFirepower(stamp, level);

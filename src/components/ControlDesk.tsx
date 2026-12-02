@@ -337,7 +337,9 @@ export const ControlDesk: React.FC<ControlDeskProps> = ({
           <h2 className="text-sm font-semibold text-[#1C1917]">
             02. 挑选一枚策反印章
           </h2>
-          <span className="text-xs text-[#78716C]">4 枚高命中率顺从式模板</span>
+          <span className="text-xs text-[#78716C]">
+            {STAMP_TEMPLATES.length} 枚高命中率顺从式模板
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
